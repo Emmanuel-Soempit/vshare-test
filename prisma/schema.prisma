@@ -1,0 +1,240 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  maps     VisionMap[]
+  tasks    Task[]
+  reminders Reminder[]
+  invoices Invoice[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model VisionMap {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  visibility  Visibility  @default(PRIVATE)
+  template    Template?   @default(CUSTOM)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  nodes       Node[]
+  invitations MapInvitation[]
+  reminders   Reminder[]
+  
+  @@index([visibility])
+  @@index([userId])
+}
+
+model Node {
+  id          String   @id @default(cuid())
+  type        NodeType
+  title       String
+  description String?
+  position    Json     // { x: number, y: number }
+  data        Json     // Additional node-specific data
+  
+  mapId       String
+  map         VisionMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  
+  parentId    String?
+  parent      Node?    @relation("NodeHierarchy", fields: [parentId], references: [id])
+  children    Node[]   @relation("NodeHierarchy")
+  
+  tasks       Task[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([mapId])
+  @@index([parentId])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  progress    Int        @default(0) // 0-100 percentage
+  dueDate     DateTime?
+  budget      Float?
+  priority    Priority   @default(MEDIUM)
+  
+  nodeId      String
+  node        Node       @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  
+  ownerId     String?
+  owner       User?      @relation(fields: [ownerId], references: [id])
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  @@index([nodeId])
+  @@index([ownerId])
+}
+
+model MapInvitation {
+  id        String   @id @default(cuid())
+  email     String
+  role      Role     @default(VIEWER)
+  token     String   @unique
+  expiresAt DateTime
+  accepted  Boolean  @default(false)
+  
+  mapId     String
+  map       VisionMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([mapId, email])
+  @@index([mapId])
+}
+
+model Reminder {
+  id        String      @id @default(cuid())
+  type      ReminderType
+  title     String
+  message   String
+  scheduled DateTime
+  sent      Boolean     @default(false)
+  
+  mapId     String?
+  map       VisionMap?  @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime    @default(now())
+  
+  @@index([scheduled])
+  @@index([userId])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  number      String        @unique
+  description String?
+  amount      Float
+  currency    String        @default("USD")
+  status      InvoiceStatus @default(PENDING)
+  dueDate     DateTime
+  paidAt      DateTime?
+  
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}
+
+enum Visibility {
+  PRIVATE
+  INVITE_ONLY
+  PUBLIC
+}
+
+enum NodeType {
+  VISION
+  MILESTONE
+  TASK
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum Role {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+enum Template {
+  PERSONAL
+  FAMILY
+  BUSINESS
+  CUSTOM
+}
+
+enum ReminderType {
+  TASK_DUE
+  MILESTONE_APPROACHING
+  WEEKLY_DIGEST
+  CUSTOM
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
