@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: vshare_db
+    restart: always
+    environment:
+      POSTGRES_USER: vshare
+      POSTGRES_PASSWORD: vshare
+      POSTGRES_DB: vshare
+    ports:
+      - "5432:5432"
+    volumes:
+      - vshare_db_data:/var/lib/postgresql/data
+
+volumes:
+  vshare_db_data:

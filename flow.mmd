@@ -1,0 +1,9 @@
+flowchart TD
+    A[Client] -->|HTTP Request| B[API Gateway]
+    B -->|Route| C[Auth Service]
+    B -->|Route| D[Invoice Service]
+    C --> E[(Postgres DB)]
+    D --> F[(Postgres DB)]
+    D -->|Emit Event| G[Kafka Queue]
+    G --> H[Notification Service]
+    H --> I[Email/SMS Provider]
